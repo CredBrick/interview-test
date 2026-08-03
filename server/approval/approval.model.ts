@@ -4,6 +4,30 @@ import { v4 as uuid } from 'uuid';
 import { prisma } from '../../prisma-client';
 
 const DATE_FORMAT = 'dd-MM-yyyy';
+// this is just created simply so that functional codes gets easy and simple to understand 
+type Approve = {
+  customerId: string;
+  leadId: string;
+  branch: string;
+  approvalAmount: number;
+  roi: number;
+  monthlyIncome: number;
+  salaryDate: string;
+  repayDate: string;
+  tenure: number;
+  processingFeePercent: number;
+  processingFee: number;
+  gst: number;
+  email: string;
+  alternateNumber: string;
+  cibilScore: number;
+  status: approval_status;
+  remark: string;
+  loanPurpose: string;
+  loanType: loan_type;
+  approvalDate?: string;
+  clientId: string;
+}
 
 //add approval for a lead
 const addApproval = async ({
@@ -28,29 +52,7 @@ const addApproval = async ({
   loanType,
   approvalDate,
   clientId,
-}: {
-  customerId: string;
-  leadId: string;
-  branch: string;
-  approvalAmount: number;
-  roi: number;
-  monthlyIncome: number;
-  salaryDate: string;
-  repayDate: string;
-  tenure: number;
-  processingFeePercent: number;
-  processingFee: number;
-  gst: number;
-  email: string;
-  alternateNumber: string;
-  cibilScore: number;
-  status: approval_status;
-  remark: string;
-  loanPurpose: string;
-  loanType: loan_type;
-  approvalDate?: string;
-  clientId: string;
-}) => {
+}: Approve) => {
   const response = await prisma.approval.create({
     data: {
       approval_id: uuid(),
@@ -99,6 +101,7 @@ const addApproval = async ({
       approval_id: response.approval_id,
       client_id: clientId,
     },
+
     data: {
       loan_no: `LN${String(response.row_no).padStart(6, '0')}`,
     },
@@ -115,8 +118,8 @@ const addApproval = async ({
         status === 'Approved'
           ? lead_status.Approved
           : status === 'Pending'
-          ? lead_status.Review_Approval
-          : lead_status.Rejected,
+            ? lead_status.Review_Approval
+            : lead_status.Rejected,
       updated_at: new Date(),
     },
   });
@@ -279,8 +282,8 @@ const updateApproval = async ({
           status === 'Approved'
             ? lead_status.Approved
             : status === 'Pending'
-            ? lead_status.Review_Approval
-            : lead_status.Rejected,
+              ? lead_status.Review_Approval
+              : lead_status.Rejected,
         updated_at: new Date(),
       },
     });
