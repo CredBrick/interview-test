@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum approval_status {
+  Approved
+  Pending
+  Rejected
+}
+
+enum lead_status {
+  Fresh_Lead      @map("Fresh Lead")
+  Documents_Received @map("Documents Received")
+  Review_Approval @map("Review Approval")
+  Approved
+  Rejected
+}
+
+enum loan_type {
+  payday
+  emi
+}
+
+model customers {
+  customer_id      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String    @db.VarChar(100)
+  mobile           String    @db.VarChar(20)
+  email            String    @db.VarChar(100)
+  alternate_mobile String?   @db.VarChar(20)
+  official_email   String?   @db.VarChar(100)
+  created_at       DateTime  @default(now()) @db.Timestamp(6)
+  updated_at       DateTime  @default(now()) @db.Timestamp(6)
+  client_id        String    @db.Uuid
+  leads            leads[]
+
+  @@index([client_id], map: "idx_customers_client_id")
+}
+
+model leads {
+  lead_id     String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customer_id String      @db.Uuid
+  branch      String      @db.VarChar(255)
+  status      lead_status @default(Fresh_Lead)
+  created_at  DateTime    @default(now()) @db.Timestamp(6)
+  updated_at  DateTime    @default(now()) @db.Timestamp(6)
+  client_id   String      @db.Uuid
+  approval    approval?
+  customers   customers   @relation(fields: [customer_id], references: [customer_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([client_id, status], map: "idx_leads_client_status")
+}
+
+model approval {
+  approval_id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customer_id            String          @db.Uuid
+  loan_no                String?         @db.VarChar(255)
+  row_no                 Int             @default(autoincrement())
+  lead_id                String          @unique @db.Uuid
+  loan_type              loan_type       @default(payday)
+  branch                 String          @db.VarChar(255)
+  loan_amt_approved      Float           @default(0.00)
+  tenure                 Int             @default(0)
+  roi                    Float
+  salary_date            String?         @db.VarChar(255)
+  repay_date             DateTime        @db.Timestamp(6)
+  processing_fee         Float           @default(0.00)
+  processing_fee_percent Float           @default(0.00)
+  gst                    Float           @default(0.00)
+  alternate_mobile       String          @db.VarChar(20)
+  official_email         String          @db.VarChar(100)
+  monthly_income         Float           @default(0.00)
+  cibil                  Int
+  status                 approval_status
+  final_remark           String?         @db.VarChar(255)
+  loan_purpose           String?         @db.VarChar(255)
+  created_at             DateTime        @default(now()) @db.Timestamp(6)
+  updated_at             DateTime        @default(now()) @db.Timestamp(6)
+  client_id              String          @db.Uuid
+  leads                  leads           @relation(fields: [lead_id], references: [lead_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([loan_no], map: "idx_approval_loan_no")
+  @@index([client_id, repay_date], map: "idx_approval_client_repay_date")
+  @@index([lead_id, status], map: "idx_approval_lead_status")
+}
