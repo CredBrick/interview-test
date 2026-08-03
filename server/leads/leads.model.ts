@@ -1,5 +1,7 @@
 import { prisma } from '../../prisma-client';
 
+
+//fetches the lead from leadId
 const getLeadById = async ({
   leadId,
   clientId,
@@ -20,6 +22,7 @@ const getLeadById = async ({
   return response;
 };
 
+//fetches all leads belonging to a client
 const getLeads = async ({ clientId }: { clientId: string }) => {
   const response = await prisma.leads.findMany({
     where: {
