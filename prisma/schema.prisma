@@ -89,13 +89,13 @@ model approval {
 }
 
 model conditions {
-  condition_id String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  client_id    String   @db.Uuid
-  field        String   @db.VarChar(100)
-  operator     String   @db.VarChar(10)
-  value        Float
-  created_at   DateTime @default(now()) @db.Timestamp(6)
-  updated_at   DateTime @default(now()) @db.Timestamp(6)
+  condition_id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id          String   @db.Uuid
+  condition_name     String   @db.VarChar(100)
+  condition_operator String   @db.VarChar(10)
+  condition_value    Float
+  created_at         DateTime @default(now()) @db.Timestamp(6)
+  updated_at         DateTime @default(now()) @db.Timestamp(6)
 
   @@index([client_id], map: "idx_conditions_client_id")
 }
