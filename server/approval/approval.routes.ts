@@ -5,6 +5,9 @@ import { fetchClient } from '../middleware/client.middleware';
 import { leadsModel } from '../leads/leads.model';
 import { approvalModel } from './approval.model';
 import { approvalService } from './approval.service';
+import { conditionService } from '../condition/condition.service';
+import { documentService } from '../document/document.service';
+import { limitService } from '../limit/limit.service';
 import {
   approvalDataType,
   getApprovalType,
@@ -16,7 +19,19 @@ export const approvalRouter: Router = express.Router();
 const DATE_REGEX = /^\d{2}-\d{2}-\d{4}$/;
 
 //add approval for a lead
-approvalRouter.post<{ leadId: string }, { message: string }, approvalDataType>(
+approvalRouter.post<
+  { leadId: string },
+  {
+    message: string;
+    hasTriggeredConditions?: boolean;
+    triggeredConditions?: unknown;
+    missingDocuments?: string[];
+    isLimitExceeded?: boolean;
+    branchLimit?: number | null;
+    currentMonthTotal?: number;
+  },
+  approvalDataType
+>(
   '/add/:leadId',
   fetchClient,
   async (req, res) => {
@@ -70,18 +85,98 @@ approvalRouter.post<{ leadId: string }, { message: string }, approvalDataType>(
         });
       }
 
+      // Check required documents for loan type (Task 2 Hard Block)
+      const targetLoanType = req.body.loanType || 'payday';
+      const requiredDocs = await documentService.getRequiredDocuments({
+        loanType: targetLoanType,
+        clientId,
+      });
+      const submittedDocs = await documentService.getSubmittedDocuments({
+        leadId,
+        clientId,
+      });
+      const missingDocs = documentService.checkMissingDocuments({
+        requiredDocuments: requiredDocs,
+        submittedDocuments: submittedDocs,
+      });
+
+      if (missingDocs.length > 0) {
+        return res.status(422).send({
+          message: `Approval blocked: missing required documents for loan type '${targetLoanType}'`,
+          missingDocuments: missingDocs,
+        });
+      }
+
+      // Check active condition rules (Task 1 Soft Rule)
+      const activeConditions = await conditionService.getActiveConditions({
+        clientId,
+      });
+      const triggeredConditions = conditionService.evaluateConditions({
+        approvalInput: req.body as unknown as Record<string, unknown>,
+        activeConditions,
+      });
+
+      let finalStatus: approval_status = status;
+      if (triggeredConditions.length > 0 && status === approval_status.Approved) {
+        finalStatus = approval_status.Pending;
+      }
+
+      // Check Branch Monthly Approval Limit (Task 3 Soft Rule)
+      const targetBranch = lead.branch || req.body.branch;
+      const branchLimitRecord = await limitService.getBranchLimit({
+        branch: targetBranch,
+        clientId,
+      });
+
+      let isLimitExceeded = false;
+      let branchLimit: number | null = null;
+      let currentMonthTotal = 0;
+
+      if (branchLimitRecord !== null) {
+        branchLimit = branchLimitRecord.monthlyLimit;
+        const existingApprovedSum = await limitService.getMonthlyApprovedSum({
+          branch: targetBranch,
+          clientId,
+        });
+
+        currentMonthTotal = existingApprovedSum + (status === approval_status.Approved ? approvalAmount : 0);
+
+        if (currentMonthTotal > branchLimit && status === approval_status.Approved) {
+          isLimitExceeded = true;
+          finalStatus = approval_status.Pending;
+        }
+      }
+
       await approvalModel.addApproval({
         customerId: lead.customer_id,
         leadId,
         ...req.body,
+        status: finalStatus,
         tenure: req.body.tenure || 0,
         loanType: req.body.loanType || 'payday',
         clientId,
       });
 
       await approvalService.invalidateApprovalCache({ leadId, clientId });
+      if (finalStatus === approval_status.Approved) {
+        await limitService.invalidateMonthlyTotalCache({
+          branch: targetBranch,
+          clientId,
+        });
+      }
 
-      res.status(200).send({ message: 'Approval added' });
+      res.status(200).send({
+        message: isLimitExceeded
+          ? 'Approval added (Branch monthly limit exceeded: manual review required)'
+          : triggeredConditions.length > 0
+          ? 'Approval added (Condition triggered: manual review required)'
+          : 'Approval added',
+        hasTriggeredConditions: triggeredConditions.length > 0,
+        triggeredConditions,
+        isLimitExceeded,
+        branchLimit,
+        currentMonthTotal: branchLimitRecord !== null ? currentMonthTotal : undefined,
+      });
     } catch (error) {
       logger.error(error, {
         route: req.route.path,
@@ -92,6 +187,8 @@ approvalRouter.post<{ leadId: string }, { message: string }, approvalDataType>(
     }
   },
 );
+
+
 
 //get the approval of a lead
 approvalRouter.get<
@@ -256,6 +353,11 @@ approvalRouter.delete<{ approvalId: string }, { message: string }>(
 
       await approvalService.invalidateApprovalCache({
         leadId: approval.lead_id,
+        clientId,
+      });
+
+      await limitService.invalidateMonthlyTotalCache({
+        branch: approval.branch,
         clientId,
       });
 
