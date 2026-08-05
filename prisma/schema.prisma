@@ -87,3 +87,54 @@ model approval {
   @@index([client_id, repay_date], map: "idx_approval_client_repay_date")
   @@index([lead_id, status], map: "idx_approval_lead_status")
 }
+
+model approval_conditions {
+  condition_id String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  field_name   String   @db.VarChar(100)
+  operator     String   @db.VarChar(20)
+  value        String   @db.VarChar(255)
+  description  String?  @db.VarChar(255)
+  is_active    Boolean  @default(true)
+  created_at   DateTime @default(now()) @db.Timestamp(6)
+  updated_at   DateTime @default(now()) @db.Timestamp(6)
+  client_id    String   @db.Uuid
+
+  @@index([client_id, is_active], map: "idx_approval_conditions_client_active")
+}
+
+model loan_required_documents {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  loan_type     loan_type
+  document_name String    @db.VarChar(100)
+  created_at    DateTime  @default(now()) @db.Timestamp(6)
+  client_id     String    @db.Uuid
+
+  @@unique([client_id, loan_type, document_name], map: "uq_loan_req_doc")
+  @@index([client_id, loan_type], map: "idx_loan_req_doc_client_type")
+}
+
+model lead_submitted_documents {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lead_id       String    @db.Uuid
+  document_name String    @db.VarChar(100)
+  created_at    DateTime  @default(now()) @db.Timestamp(6)
+  client_id     String    @db.Uuid
+
+  @@unique([client_id, lead_id, document_name], map: "uq_lead_sub_doc")
+  @@index([client_id, lead_id], map: "idx_lead_sub_doc_client_lead")
+}
+
+model branch_monthly_limits {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branch        String   @db.VarChar(255)
+  monthly_limit Float
+  created_at    DateTime @default(now()) @db.Timestamp(6)
+  updated_at    DateTime @default(now()) @db.Timestamp(6)
+  client_id     String   @db.Uuid
+
+  @@unique([client_id, branch], map: "uq_branch_monthly_limit")
+  @@index([client_id, branch], map: "idx_branch_limit_client_branch")
+}
+
+
+
