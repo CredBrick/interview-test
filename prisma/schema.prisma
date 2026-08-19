@@ -95,6 +95,7 @@ model approval {
   @@index([loan_no], map: "idx_approval_loan_no")
   @@index([client_id, repay_date], map: "idx_approval_client_repay_date")
   @@index([lead_id, status], map: "idx_approval_lead_status")
+  @@index([client_id, branch, status, created_at], map: "idx_approval_client_branch_status_created")
 }
 
 model approval_condition {
@@ -109,4 +110,40 @@ model approval_condition {
   updated_at   DateTime           @default(now()) @db.Timestamp(6)
 
   @@index([client_id, is_active], map: "idx_condition_client_active")
+}
+
+model branch_limit {
+  limit_id     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id    String   @db.Uuid
+  branch       String   @db.VarChar(255)
+  limit_amount Float
+  created_at   DateTime @default(now()) @db.Timestamp(6)
+  updated_at   DateTime @default(now()) @db.Timestamp(6)
+
+  @@unique([client_id, branch], map: "uq_branch_limit_client_branch")
+  @@index([client_id], map: "idx_branch_limit_client_id")
+}
+
+model document_requirement {
+  requirement_id String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id      String    @db.Uuid
+  loan_type      loan_type
+  document_name  String    @db.VarChar(100)
+  created_at     DateTime  @default(now()) @db.Timestamp(6)
+  updated_at     DateTime  @default(now()) @db.Timestamp(6)
+
+  @@unique([client_id, loan_type, document_name], map: "uq_document_requirement_client_loan_document")
+  @@index([client_id, loan_type], map: "idx_document_requirement_client_loan")
+}
+
+model document_submission {
+  submission_id String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id     String   @db.Uuid
+  lead_id       String   @db.Uuid
+  document_name String   @db.VarChar(100)
+  submitted_at  DateTime @default(now()) @db.Timestamp(6)
+  created_at    DateTime @default(now()) @db.Timestamp(6)
+
+  @@unique([client_id, lead_id, document_name], map: "uq_document_submission_client_lead_document")
+  @@index([client_id, lead_id], map: "idx_document_submission_client_lead")
 }
