@@ -1,4 +1,5 @@
 import { approval_status, loan_type } from '@prisma/client';
+import { triggeredConditionType } from '../condition/condition-types';
 
 export type approvalDataType = {
   branch: string;
@@ -67,3 +68,14 @@ export type getApprovalType = {
   approvalDate: Date;
   updatedAt: Date;
 };
+
+export type addApprovalResponse =
+  | {
+      message: string;
+      status: approval_status;
+      triggeredConditions: triggeredConditionType[];
+      branchLimit?: number;
+      branchTotal?: number;
+    }
+  | { message: string; missingDocuments: string[] }
+  | { message: string };
