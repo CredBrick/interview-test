@@ -1,5 +1,5 @@
 import express, { Router } from 'express';
-import { approval_status } from '@prisma/client';
+import { approval_status, loan_type } from '@prisma/client';
 import { logger } from '../../logger';
 import { fetchClient } from '../middleware/client.middleware';
 import { leadsModel } from '../leads/leads.model';
@@ -74,7 +74,15 @@ approvalRouter.post<{ leadId: string }, addApprovalResponse, approvalDataType>(
         });
       }
 
-      const loanType = req.body.loanType || 'payday';
+      const loanType = req.body.loanType || loan_type.payday;
+
+      if (!Object.values(loan_type).includes(loanType)) {
+        return res.status(400).send({
+          message: `loanType must be one of ${Object.values(loan_type).join(
+            ', ',
+          )}`,
+        });
+      }
 
       const missingDocuments = await documentService.getMissingDocuments({
         clientId,
