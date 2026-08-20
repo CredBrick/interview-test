@@ -84,6 +84,7 @@ const addApproval = async ({
   await prisma.customers.update({
     where: {
       customer_id: customerId,
+      client_id: clientId,
     },
     data: {
       alternate_mobile: alternateNumber,
